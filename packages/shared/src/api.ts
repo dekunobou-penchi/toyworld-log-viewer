@@ -90,6 +90,21 @@ export interface DistributionInfo {
     pmf: { lo: number; p: number[] }[];
 }
 
+/**
+ * マップのエネルギー（ティックごと、添字 = ティック）。エネルギー表がある実験だけ。
+ * マップ上のブロックだけを数え、プレイヤーの手持ちは含めない。空きマスは 0。
+ */
+export interface EnergySeries {
+    /** マップ上の全ブロックのエネルギーの合計 */
+    total: number[];
+    /** エネルギー密度 = total ÷ 全マス数 */
+    density: number[];
+    /** ブロックのあるマスの数 */
+    blocks: number[];
+    /** マップが目標分布どおりだったときの密度 Σ p*(k)·E(k)（目標分布がなければ null） */
+    targetDensity: number | null;
+}
+
 /** GET /api/experiments/:id */
 export interface Experiment {
     id: string;
@@ -110,6 +125,8 @@ export interface Experiment {
     refills: RefillEvent[];
     /** 目標分布との比較（目標分布を使わない実験は null） */
     dist: DistributionInfo | null;
+    /** マップのエネルギー（エネルギー表がなければ null） */
+    energySeries: EnergySeries | null;
     /** dist が null の理由（画面に出す説明） */
     distReason: string | null;
     /** 読み込み時の注意（壊れた行、視界の再計算など） */

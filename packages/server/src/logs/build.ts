@@ -13,6 +13,7 @@ import type { RawExperiment } from './reader.js';
 import { computeView } from './view.js';
 import { buildDistribution, distributionReason, parseRefills } from './distribution.js';
 import { buildLives } from './life.js';
+import { buildEnergySeries } from './energy.js';
 
 export class LogFormatError extends Error {}
 
@@ -173,6 +174,8 @@ export function buildExperiment(raw: RawExperiment): Experiment {
     return {
         id: raw.id,
         title: meta?.experimentName ?? raw.id,
-        params, energy, fusion, T, nx, ny, blockMax, maps, players, lives: buildLives(players, T), refills, dist, distReason, notes,
+        params, energy, fusion, T, nx, ny, blockMax, maps, players, lives: buildLives(players, T), refills, dist, distReason,
+        energySeries: buildEnergySeries(maps, energy, nx * ny, dist),
+        notes,
     };
 }

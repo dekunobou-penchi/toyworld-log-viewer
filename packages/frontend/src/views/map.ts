@@ -16,6 +16,43 @@ interface MapEls {
 }
 let els: MapEls | null = null;
 
+/** マスの色：ブロック ID の大小か、エネルギーか */
+type ColorMode = 'id' | 'energy';
+const COLOR_KEY = 'toyworld-viewer.mapColor';
+let colorMode: ColorMode = 'id';
+try {
+    if (localStorage.getItem(COLOR_KEY) === 'energy') colorMode = 'energy';
+} catch {
+    /* 読めなければ ID */
+}
+
+/** 実験のエネルギー表の正と負の最大（色の濃さの基準） */
+function energyRange(): { pos: number; neg: number } {
+    const e = requireExp().energy ?? [];
+    let pos = 0, neg = 0;
+    for (let k = 1; k < e.length; k++) {
+        if (e[k] > pos) pos = e[k];
+        if (e[k] < neg) neg = e[k];
+    }
+    return { pos, neg };
+}
+
+/** エネルギーで塗る：正は濃い灰、負は赤、0 は薄い灰。濃さは表の最大（最小）に対する割合 */
+function energyFill(b: number): string {
+    if (b === 0) return 'var(--bg)';
+    const e = requireExp().energy?.[b] ?? 0;
+    const { pos, neg } = energyRange();
+    if (e > 0) return `color-mix(in oklab, var(--blk-hi) ${Math.round(Math.sqrt(e / (pos || 1)) * 100)}%, var(--blk-lo))`;
+    if (e < 0) return `color-mix(in oklab, var(--crit) ${Math.round(25 + Math.sqrt(e / (neg || -1)) * 60)}%, var(--blk-lo))`;
+    return 'var(--blk-lo)';
+}
+
+function energyTextDark(b: number): boolean {
+    const e = requireExp().energy?.[b] ?? 0;
+    const { pos, neg } = energyRange();
+    return e > 0 ? Math.sqrt(e / (pos || 1)) > 0.55 : e < 0 ? Math.sqrt(e / (neg || -1)) > 0.5 : false;
+}
+
 function blockRatio(b: number): number {
     const E = requireExp();
     return Math.max(0, Math.min(1, (b - 1) / Math.max(1, E.blockMax - 2)));
@@ -67,6 +104,7 @@ export function buildMap(): void {
 
 export function renderMap(): void {
     if (!els) return;
+    renderMapCaption();
     const E = requireExp();
     const t = S.t;
     const m = E.maps[t];
@@ -75,11 +113,13 @@ export function renderMap(): void {
             const i = y * E.nx + x;
             const b = m[y][x];
             const r = els.rects[i];
-            r.setAttribute('fill', blockFill(b));
+            const byEnergy = colorMode === 'energy' && !!E.energy;
+            r.setAttribute('fill', byEnergy ? energyFill(b) : blockFill(b));
             // 空きマスは塗らずに細い枠だけ
             r.setAttribute('stroke', b === 0 ? 'var(--line2)' : 'none');
-            els.texts[i].textContent = b === 0 ? '' : String(b);
-            els.texts[i].setAttribute('fill', blockText(b));
+            // エネルギーで塗るときは、マスにもエネルギーの値を書く
+            els.texts[i].textContent = b === 0 ? '' : byEnergy ? String(E.energy![b] ?? 0) : String(b);
+            els.texts[i].setAttribute('fill', byEnergy ? (energyTextDark(b) ? 'var(--blk-txt-hi)' : 'var(--blk-txt-lo)') : blockText(b));
         }
     }
 
@@ -138,7 +178,39 @@ export function renderMap(): void {
 }
 
 /** マップ上のホバー（ブロック情報）とプレイヤーのクリック選択 */
+/** 実験を開いたとき：エネルギー表がなければエネルギーの色は選べない */
+export function renderMapColorSelect(): void {
+    const sel = $<HTMLSelectElement>('mapColor');
+    const has = !!requireExp().energy;
+    sel.querySelector<HTMLOptionElement>('option[value="energy"]')!.disabled = !has;
+    sel.value = has ? colorMode : 'id';
+    renderMapCaption();
+}
+
+function renderMapCaption(): void {
+    const E = requireExp();
+    const cap = $('mapCaption');
+    if (colorMode === 'energy' && E.energy) {
+        const es = E.energySeries;
+        const d = es ? es.density[S.t] : null;
+        cap.innerHTML =
+            `マスの数字と色：エネルギー（濃い灰＝高い、赤＝負）` +
+            (d != null ? `　tick ${S.t + 1} の密度 <span class="mono">${(Math.abs(d) >= 10 ? d.toFixed(1) : d.toFixed(2))}</span>（合計 <span class="mono">${es!.total[S.t]}</span>）` : '');
+    } else {
+        cap.textContent = 'マスの数字：ブロック ID（色が濃いほど大きい ID）';
+    }
+}
+
 export function bindMapEvents(onSelectPlayer: (idx: number) => void): void {
+    $<HTMLSelectElement>('mapColor').addEventListener('change', (e) => {
+        colorMode = (e.target as HTMLSelectElement).value === 'energy' ? 'energy' : 'id';
+        try {
+            localStorage.setItem(COLOR_KEY, colorMode);
+        } catch {
+            /* 保存できなくても表示はできる */
+        }
+        renderMap();
+    });
     const svg = $<SVGSVGElement>('map');
     svg.addEventListener('click', (e) => {
         const g = (e.target as Element).closest<SVGElement>('[data-p]');

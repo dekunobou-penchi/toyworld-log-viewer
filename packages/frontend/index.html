@@ -51,12 +51,14 @@
       <div class="panel-head">
         <span class="panel-title">リプレイ</span>
         <span class="panel-tools">
+          <label for="mapColor">色 <select id="mapColor"><option value="id">ブロック ID</option><option value="energy">エネルギー</option></select></label>
           <label for="trail"><input type="checkbox" id="trail" checked> 軌跡</label>
           <label for="showView"><input type="checkbox" id="showView" checked> 視界</label>
         </span>
       </div>
       <div class="panel-body">
         <svg id="map" role="img" aria-label="マップのリプレイ"></svg>
+        <div class="small" id="mapCaption"></div>
         <div class="group-title">プレイヤー（選択中のティック）</div>
         <div class="tblwrap" id="plist"></div>
         <div class="group-title">実験</div>
@@ -85,6 +87,7 @@
           <span class="legend" id="legend"></span>
           <span class="subbar-group dlgroup">CSV <span class="dlrange"></span>
             <button type="button" data-export="players" data-what="ティック×プレイヤーの系列">ティック系列</button>
+            <button type="button" data-export="energy" data-what="マップのエネルギー密度の推移">エネルギー密度</button>
             <button type="button" data-export="dist_series" data-what="L1 の推移">L1 の推移</button>
           </span>
         </div>
@@ -207,6 +210,8 @@
         <dd>行動の前提条件（手ぶらで eat しない、正面が空きで get しない など）を満たしたかどうか。toyWorld の action.ts の分岐から判定。同じティックに他のプレイヤーが先に動いた場合はずれることがある。</dd>
         <dt>生存時間</dt>
         <dd>1 回の生存＝生き返ってから死ぬまで。長さは死ぬ直前の Ltime（「最長生存」と同じ数え方）。生存時間の欄の範囲（ツールバーの集計範囲とは別に指定）の中に死亡した回を数え、長さは 1 回分の全体（範囲より前に生まれていても）。範囲の終わりでまだ生きている回は「打ち切り」として回数だけ数え、ヒストグラムには入れない。棒 1 本は長さ [i·w, (i+1)·w − 1]（w = 棒の幅）。</dd>
+        <dt>エネルギー密度</dt>
+        <dd>マップ上の全ブロックのエネルギー（エネルギー表の値）の合計 ÷ 全マス数。空きマスは 0、負のエネルギーのブロックはマイナスとして数え、プレイヤーの手持ちは含めない。目標分布がある実験では、マップが目標分布どおりだったときの密度 Σ p*(k)·E(k) を破線で出す。リプレイの「色」をエネルギーにすると、マスをエネルギーで塗り、数字もエネルギーになる。</dd>
         <dt>獲得エネルギー</dt>
         <dd>有効な eat で消費したブロックの、エネルギー表の値の合計。</dd>
         <dt>目標分布との比較</dt>
