@@ -37,7 +37,7 @@ export function renderExportButtons(): void {
     const label = `集計の範囲（tick ${from + 1}–${to + 1}）`;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-export]')) {
         const kind = b.dataset.export!;
-        b.hidden = (DIST_KINDS.has(kind) && !E.dist) || (kind === 'refills' && E.refills.length === 0);
+        b.hidden = (DIST_KINDS.has(kind) && !E.dist) || (kind === 'refills' && E.refills.length === 0) || (kind === 'energy' && !E.energySeries);
         const what = b.dataset.what ?? kind;
         const lifeLabel = `生存時間の範囲（tick ${Math.min(S.lifeFrom, S.lifeTo) + 1}–${Math.max(S.lifeFrom, S.lifeTo) + 1}）`;
         b.title =
@@ -87,6 +87,12 @@ function legendFor(name: string): LegendItem[] {
         E.players.filter((P) => all || !S.hidden.has(P.idx)).map((P): LegendItem => ({ color: playerColor(P.idx), label: P.name, mark: 'line' }));
     if (name === 'lp') return [...players(false), { color: 'var(--ink2)', label: '● 死亡', mark: 'faint' }];
     if (name === 'hold' || name === 'lt') return players(false);
+    if (name === 'energy') {
+        const es = E.energySeries;
+        const items: LegendItem[] = [{ color: 'var(--s6)', label: `マップのエネルギー密度（合計 ÷ ${E.nx * E.ny} マス）`, mark: 'line' }];
+        if (es?.targetDensity != null) items.push({ color: 'var(--accent)', label: `目標分布どおりのときの密度 ${es.targetDensity.toFixed(2)}`, mark: 'dash' });
+        return items;
+    }
     const lifeIdx = lifeLegendPlayers(name);
     if (lifeIdx) {
         const from = Math.min(S.lifeFrom, S.lifeTo), to = Math.max(S.lifeFrom, S.lifeTo);

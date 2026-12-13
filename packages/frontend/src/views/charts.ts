@@ -279,6 +279,7 @@ function drawCharts(): void {
             return { dots: dh, html: `<div class="h">tick ${t + 1} · ${esc(def.title)}</div>${rows.join('')}` };
         });
     }
+    if (E.energySeries) drawEnergyChart(host, sx, t0, t1);
     if (E.dist) drawL1Chart(host, sx, t0, t1);
 }
 
@@ -303,6 +304,65 @@ function hookChart(div: HTMLElement, sx: XScale, onMove: (t: number) => { dots: 
             dots.innerHTML = '';
         },
     );
+}
+
+/** マップのエネルギー密度（全ブロックのエネルギーの合計 ÷ 全マス数）。目標分布どおりのときの密度を破線で重ねる */
+function drawEnergyChart(host: HTMLElement, sx: XScale, t0: number, t1: number): void {
+    const E = requireExp();
+    const es = E.energySeries!;
+    const h = CHART_H;
+    // 縦軸は全期間で固定。負の値もあるので 0 を含む範囲にする
+    let lo = 0, hi = 0;
+    for (const v of es.density) {
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    }
+    if (es.targetDensity != null) {
+        lo = Math.min(lo, es.targetDensity);
+        hi = Math.max(hi, es.targetDensity);
+    }
+    // 線が枠に張り付かないよう、0 でない側に少し余白を取る
+    const pad = (hi - lo || 1) * 0.06;
+    const lo2 = lo < 0 ? lo - pad : 0, hi2 = hi > 0 ? hi + pad : 0;
+    const yt = niceTicks(lo2, hi2, 4);
+    const ymin = Math.min(yt[0] ?? lo2, lo2), ymax = Math.max(yt[yt.length - 1] ?? hi2, hi2);
+    const y = (v: number) => M.t + (1 - (v - ymin) / (ymax - ymin || 1)) * (h - M.t - M.b);
+    const fmtE = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
+    let s = frame(h, 'マップのエネルギー密度の推移') + clip('clip-energy', M.t, h);
+    s += `<g class="grid">${yt.map((v) => `<line x1="${M.l}" x2="${width - M.r}" y1="${y(v)}" y2="${y(v)}"/>`).join('')}</g>`;
+    s += `<g class="axis">${yt.map((v) => `<text x="${M.l - 6}" y="${y(v)}" text-anchor="end" dominant-baseline="central">${+v.toFixed(6)}</text>`).join('')}</g>`;
+    s += xAxis(sx, h) + plotFrame(h);
+    if (ymin < 0 && ymax > 0) s += `<line x1="${M.l}" x2="${width - M.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--frame)" stroke-width="1"/>`;
+    if (es.targetDensity != null) {
+        s += `<line x1="${M.l}" x2="${width - M.r}" y1="${y(es.targetDensity)}" y2="${y(es.targetDensity)}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    }
+    let d = '';
+    for (let t = t0; t <= t1; t++) d += `${t === t0 ? 'M' : 'L'}${sx.x(t).toFixed(1)},${y(es.density[t]).toFixed(1)}`;
+    s += `<g clip-path="url(#clip-energy)"><path d="${d}" fill="none" stroke="var(--s6)" stroke-width="2" stroke-linejoin="round"/>`;
+    if (sx.iw / (sx.b - sx.a) >= 8) {
+        for (let t = t0; t <= t1; t++) s += `<circle cx="${sx.x(t)}" cy="${y(es.density[t])}" r="2" fill="var(--s6)"/>`;
+    }
+    s += '</g>' + overlays(h, M.t) + '</svg>';
+    const div = document.createElement('div');
+    div.className = 'chart';
+    const target = es.targetDensity != null ? `　<span style="color:var(--accent)">┄ 目標分布どおりのときの密度 ${fmtE(es.targetDensity)}</span>` : '';
+    div.innerHTML =
+        `<div class="ctitle">マップのエネルギー密度 <span class="muted">— エネルギーの合計 ÷ 全マス数（${E.nx * E.ny}）${target}</span>${imgButtons('energy')}</div>${s}`;
+    host.append(div);
+    hookChart(div, sx, (t) => {
+        const v = es.density[t];
+        const n = es.blocks[t];
+        return {
+            dots: `<circle cx="${sx.x(t)}" cy="${y(v)}" r="4" fill="var(--s6)" stroke="var(--bg)" stroke-width="2"/>`,
+            html:
+                `<div class="h">tick ${t + 1} · マップのエネルギー</div>` +
+                `<div class="r"><span class="n">密度</span><span class="v">${fmtE(v)}</span></div>` +
+                `<div class="r"><span class="n">合計</span><span class="v">${es.total[t]}</span></div>` +
+                `<div class="r"><span class="n">ブロックのあるマス</span><span class="v">${n} / ${E.nx * E.ny}</span></div>` +
+                `<div class="r"><span class="n">ブロック 1 個あたり</span><span class="v">${n ? fmtE(es.total[t] / n) : '—'}</span></div>` +
+                (es.targetDensity != null ? `<div class="r"><span class="n">目標どおりの密度</span><span class="v">${fmtE(es.targetDensity)}</span></div>` : ''),
+        };
+    });
 }
 
 /** 目標とのズレ（L1）。実験全体で1本。偶然でも出る L1 の目安を点線で重ねる */

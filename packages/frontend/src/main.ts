@@ -17,7 +17,7 @@ import {
 import { bindExportEvents, renderExportButtons } from './views/export.js';
 import { bindLifeEvents, loadLife, renderLife, resetLifeRange } from './views/life.js';
 import { bindDistEvents, buildDist, renderDistNow, renderDistRange } from './views/dist.js';
-import { bindMapEvents, buildMap, renderMap } from './views/map.js';
+import { bindMapEvents, buildMap, renderMap, renderMapColorSelect } from './views/map.js';
 import { renderExperimentSelect, renderMeta, showError } from './views/meta.js';
 import { bindPlayerEvents, renderPlayers } from './views/players.js';
 import { buildContextSelect, renderContext, renderRangeInputs, renderStats } from './views/stats.js';
@@ -188,6 +188,7 @@ async function openExperiment(id: string, keepView = false): Promise<void> {
         renderExperimentSelect();
         renderMeta();
         buildMap();
+        renderMapColorSelect();
         buildLegend();
         buildCharts(pick);
         buildContextSelect();

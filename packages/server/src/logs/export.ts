@@ -9,7 +9,7 @@ import { computeLifeStats } from './life.js';
  * Excel で文字化けしないよう BOM 付き UTF-8、改行は CRLF（RFC 4180）。
  */
 
-export const EXPORT_KINDS = ['players', 'dist_series', 'summary', 'actions', 'context', 'lives', 'life_hist', 'dist_ids', 'refills', 'bundle'] as const;
+export const EXPORT_KINDS = ['players', 'energy', 'dist_series', 'summary', 'actions', 'context', 'lives', 'life_hist', 'dist_ids', 'refills', 'bundle'] as const;
 export type ExportKind = (typeof EXPORT_KINDS)[number];
 
 type Cell = string | number | boolean | null | undefined;
@@ -72,6 +72,26 @@ function playerRows(exp: Experiment, r: ExportRange): Row[] {
                 context: P.ctx[t],
             });
         }
+    }
+    return rows;
+}
+
+/** ティックごとのマップのエネルギー */
+function energyRows(exp: Experiment, r: ExportRange): Row[] {
+    const es = exp.energySeries;
+    if (!es) throw new ExportUnavailableError('この実験にはエネルギー表がないので、エネルギー密度は出せません。');
+    const M = exp.nx * exp.ny;
+    const rows: Row[] = [];
+    for (let t = r.from; t <= r.to; t++) {
+        rows.push({
+            tick: t + 1,
+            total_energy: es.total[t],
+            density: es.density[t],
+            blocks: es.blocks[t],
+            cells: M,
+            mean_energy_per_block: es.blocks[t] ? es.total[t] / es.blocks[t] : null,
+            target_density: es.targetDensity,
+        });
     }
     return rows;
 }
@@ -270,7 +290,7 @@ export function exportData(exp: Experiment, kind: ExportKind, rIn: ExportRange):
     const clamp = (v: number) => Math.max(0, Math.min(exp.T - 1, Math.trunc(v)));
     const r: ExportRange = { from: clamp(Math.min(rIn.from, rIn.to)), to: clamp(Math.max(rIn.from, rIn.to)), t: clamp(rIn.t) };
     const base = `${exp.id}_tick${r.from + 1}-${r.to + 1}`;
-    const needsStats = kind !== 'players' && kind !== 'dist_series' && kind !== 'refills' && kind !== 'lives' && kind !== 'life_hist';
+    const needsStats = kind !== 'players' && kind !== 'energy' && kind !== 'dist_series' && kind !== 'refills' && kind !== 'lives' && kind !== 'life_hist';
     // 生存時間は集計範囲とは別の範囲を持てる
     const lf = clamp(Math.min(rIn.lifeFrom ?? r.from, rIn.lifeTo ?? r.to));
     const lt = clamp(Math.max(rIn.lifeFrom ?? r.from, rIn.lifeTo ?? r.to));
@@ -281,6 +301,8 @@ export function exportData(exp: Experiment, kind: ExportKind, rIn: ExportRange):
     switch (kind) {
         case 'players':
             return csv(playerRows(exp, r), 'players');
+        case 'energy':
+            return csv(energyRows(exp, r), 'energy');
         case 'dist_series':
             return csv(distSeriesRows(exp, r), 'dist_series');
         case 'summary':
@@ -303,6 +325,7 @@ export function exportData(exp: Experiment, kind: ExportKind, rIn: ExportRange):
             const body = {
                 meta: metaOf(exp, r),
                 players: playerRows(exp, r),
+                energy: exp.energySeries ? energyRows(exp, r) : null,
                 dist_series: exp.dist ? distSeriesRows(exp, r) : null,
                 summary: summaryRows(exp, st!),
                 actions: actionRows(exp, st!),

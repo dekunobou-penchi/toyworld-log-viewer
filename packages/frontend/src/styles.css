@@ -99,6 +99,8 @@ label { display: inline-flex; align-items: center; gap: 4px; }
 .panel-title { font-weight: 700; }
 .panel-tools { margin-left: auto; display: inline-flex; gap: 10px; }
 .panel-tools input { accent-color: #fff; }
+.panel-tools select { color: #000; min-height: 18px; padding: 0 2px; }
+#mapCaption { color: var(--ink2); text-align: center; }
 .panel-body { flex: 1 1 auto; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 6px; background: var(--chrome); }
 .panel-body > *, .tabbody > * { flex-shrink: 0; }
 /* グループボックス風の見出し */
